@@ -1,12 +1,23 @@
 # PgERP и PostgreSQL 18: docker compose up -d → http://localhost:8099, вход admin / admin.
-# Образ скачивается из ghcr.io (версия — ERP_VERSION, по умолчанию latest); собрать из исходников — docker compose up -d --build.
+# Образ скачивается из ghcr.io (версия — ERP_VERSION, по умолчанию latest); обновить — docker compose pull && docker compose up -d.
+# Собрать из исходников — docker compose up -d --build (только в клоне репозитория: нужен Dockerfile).
 # Настройки — переменными окружения или файлом .env рядом (см. ARCHITECTURE.md, «Развёртывание»).
 name: pgerp
+
+# Без ограничения журналы json-file растут бесконечно
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
 
 services:
   db:
     image: postgres:18
     restart: unless-stopped
+    logging: *logging
+    # Время на контрольную точку при остановке: по умолчанию через 10 с — SIGKILL и восстановление по WAL
+    stop_grace_period: 1m
     environment:
       POSTGRES_DB: erp
       POSTGRES_USER: postgres
@@ -17,10 +28,12 @@ services:
       # Сокет — только для db-init: суперпользователь входит через него, по сети у него пароля нет
       - db-socket:/var/run/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d erp"]
+      # По TCP: при первом запуске временный сервер инициализации слушает только сокет, и db-init стартовал бы раньше времени
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "erp"]
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 1m
     # Порт базы наружу не открыт; для psql с хоста раскомментируйте (5432 может быть занят другой базой)
     # ports:
     #   - "5433:5432"
@@ -142,6 +155,7 @@ services:
     build: .
     image: ghcr.io/sdbrother0/pgerp:${ERP_VERSION:-latest}
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
@@ -156,6 +170,13 @@ services:
       ERP_MCP_ALLOWED_ORIGINS: ${ERP_MCP_ALLOWED_ORIGINS:-}
       # Прокси, которым верить в X-Forwarded-*. Прокси на хосте виден контейнеру как шлюз сети, например 172.18.0.1/32
       ERP_TRUSTED_PROXIES: ${ERP_TRUSTED_PROXIES-127.0.0.0/8,::1/128}
+    healthcheck:
+      # В образе нет curl и wget; порт открывается после миграций, когда приложение готово
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 2m
     ports:
       # Только этот компьютер: первый вход — admin / admin. Доступ из сети — ERP_BIND=0.0.0.0, сменив пароль admin
       - "${ERP_BIND:-127.0.0.1}:${ERP_PORT:-8099}:8080"
