@@ -7,7 +7,7 @@ The Java server is a thin gateway, and the browser is a universal form renderer 
 sent by the database. This document describes only the platform core; application solutions (forms, tables
 and handlers for specific tasks) are built on top of it and are not covered here.
 
-**Stack:** HTML + ES modules · Java 25 · Spring Boot 4.1.2 · JdbcClient / HikariCP · WebSocket ·
+**Stack:** HTML + ES modules · Java 25 · Spring Boot 4.2.1 · JdbcClient / HikariCP · WebSocket ·
 PostgreSQL 18 / PL/pgSQL · Flyway (`db/migration` — the core) · solution packages (`db/solutions/<folder>`:
 CRM, examples and solutions made in the editor; each in its own database schema) · MCP (Streamable HTTP) for AI agents
 

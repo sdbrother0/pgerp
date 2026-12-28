@@ -7,7 +7,7 @@ Java-сервер — тонкий шлюз, браузер — универса
 присланные из базы. Документ описывает только ядро платформы; прикладные решения (формы, таблицы
 и обработчики конкретных задач) строятся поверх него и здесь не рассматриваются.
 
-**Стек:** HTML + ES modules · Java 25 · Spring Boot 4.1.2 · JdbcClient / HikariCP · WebSocket ·
+**Стек:** HTML + ES modules · Java 25 · Spring Boot 4.2.1 · JdbcClient / HikariCP · WebSocket ·
 PostgreSQL 18 / PL/pgSQL · Flyway (`db/migration` — ядро) · пакеты решений (`db/solutions/<папка>`: CRM,
 примеры и решения, созданные в редакторе; у каждого — своя схема базы) · MCP (Streamable HTTP) для ИИ-агентов
 

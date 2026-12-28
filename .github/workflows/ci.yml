@@ -33,9 +33,9 @@ jobs:
       ERP_DB_USER: postgres
       ERP_DB_PASSWORD: postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -50,7 +50,7 @@ jobs:
       - name: Compose smoke test (fresh installation and restart)
         run: sh .github/scripts/compose_smoke.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pgerp-jar
           path: target/pgerp-*.jar
