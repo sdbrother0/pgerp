@@ -57,7 +57,10 @@ public class PgNotificationListener implements SmartLifecycle {
 
 	@Override
 	public void start() {
-		this.thread = Thread.ofVirtual().name("pg-listen-" + this.channel).start(this::run);
+		// Поле — до запуска: run() проверяет его первым делом и, опередив присваивание, молча завершился бы
+		Thread listener = Thread.ofVirtual().name("pg-listen-" + this.channel).unstarted(this::run);
+		this.thread = listener;
+		listener.start();
 	}
 
 	@Override
