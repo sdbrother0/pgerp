@@ -8,7 +8,7 @@ sent by the database. This document describes only the platform core; applicatio
 and handlers for specific tasks) are built on top of it and are not covered here.
 
 **Stack:** HTML + ES modules · Java 25 · Spring Boot 4.2.1 · JdbcClient / HikariCP · WebSocket ·
-PostgreSQL 18 / PL/pgSQL · Flyway (`db/migration` — the core) · solution packages (`db/solutions/<folder>`:
+PostgreSQL 19 / PL/pgSQL · Flyway (`db/migration` — the core) · solution packages (`db/solutions/<folder>`:
 CRM, examples and solutions made in the editor; each in its own database schema) · MCP (Streamable HTTP) for AI agents
 
 > The platform's source language is English: interface texts, messages and metadata are written in English and translated
@@ -936,14 +936,14 @@ creates it at container start with `POSTGRES_DB`:
 
 ```bash
 docker run -d --name pgerp-db -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=erp postgres:18
+  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=erp postgres:19
 ```
 
 The password is passed to the application in `ERP_DB_PASSWORD`. Then start the application: Flyway installs the core,
 sign in as **admin / admin**.
 
 **Docker.** `Dockerfile` builds the image (Maven on JDK 25, run on JRE 25 as a non-root user; tests are not run because
-they need a database), `compose.yaml` starts the application together with PostgreSQL 18 — the `erp` database is created
+they need a database), `compose.yaml` starts the application together with PostgreSQL 19 — the `erp` database is created
 by the container:
 
 ```bash
@@ -965,6 +965,26 @@ password of `postgres`. Extensions that need a superuser are installed through t
 Outside compose create such a role yourself, make it the owner of the database and set `ERP_DB_USER`; with the default
 `postgres` a PgERP administrator controls the whole database server.
 The image alone: `docker build -t pgerp .`, then `docker run -p 8080:8080 -e ERP_DB_URL=… -e ERP_DB_PASSWORD=… pgerp`.
+
+**Upgrading PostgreSQL.** The image keeps data in a directory of its major version, so PostgreSQL 19 does not open a
+database of PostgreSQL 18: with such a volume `db` stops with an error and changes nothing. Move the data through a dump;
+the first two commands need the previous `compose.yaml`:
+
+```bash
+docker compose stop app
+docker compose exec -T db pg_dump -U postgres -d erp -Fc > erp.dump
+docker compose down                                # without -v: the old data stays in the volume
+# now replace compose.yaml with the new one
+docker compose run --rm --no-deps --entrypoint mv db /var/lib/postgresql/18/docker /var/lib/postgresql/18/old
+docker compose up db-init                          # an empty PostgreSQL 19 database and the pgerp role
+docker compose exec -T db pg_restore -U postgres -d postgres \
+  --clean --if-exists --create --exit-on-error < erp.dump
+docker compose up -d
+```
+
+Run the last command only if `pg_restore` finished without errors. The dump holds the `erp` database only: create other
+roles and databases of the server yourself before restoring. The PostgreSQL 18 data stays in the volume as a way back;
+when it is no longer needed, delete it: `docker compose exec db rm -r /var/lib/postgresql/18`.
 
 The server listens on all network interfaces; the client calls the server with relative paths (`api/ui/event`,
 `api/ui/ws`), so it works at any address, including not at the site root. Settings are environment variables:
@@ -1020,7 +1040,7 @@ location /erp/ {
 `.github/scripts/db_smoke.py` checks the built jar on a real PostgreSQL in CI and before a release is published: a fresh
 installation, sessions and sign-in, the boundary between the core and solutions, and that a database created before 0.4.0
 is refused unchanged; in temporary databases. `.github/scripts/compose_smoke.sh` installs with `compose.yaml` and the image
-built from the sources.
+built from the sources and moves a database from PostgreSQL 18.
 
 Tests need PostgreSQL with an `erp` database (`ERP_DB_URL`, `ERP_DB_USER`, `ERP_DB_PASSWORD`); without one, package with
 `-DskipTests`.
@@ -1029,7 +1049,7 @@ Tests need PostgreSQL with an `erp` database (`ERP_DB_URL`, `ERP_DB_USER`, `ERP_
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | push to `main`, pull request, manual | `./mvnw verify` on JDK 25 with a PostgreSQL 18 service container; the jar is kept as the `pgerp-jar` artifact of the run |
+| `ci.yml` | push to `main`, pull request, manual | `./mvnw verify` on JDK 25 with a PostgreSQL 19 service container; the jar is kept as the `pgerp-jar` artifact of the run |
 | `release.yml` | push of a `v*` tag | checks that the tag matches the version in `pom.xml`, builds with tests, publishes the `linux/amd64` and `linux/arm64` image `ghcr.io/sdbrother0/pgerp` with tags `<version>`, `<major>.<minor>` and `latest`, then creates a GitHub Release with `pgerp-<version>.jar` and release notes |
 
 ## Releasing a version

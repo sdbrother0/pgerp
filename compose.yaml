@@ -1,4 +1,4 @@
-# PgERP и PostgreSQL 18: docker compose up -d → http://localhost:8099, вход admin / admin.
+# PgERP и PostgreSQL 19: docker compose up -d → http://localhost:8099, вход admin / admin.
 # Образ скачивается из ghcr.io (версия — ERP_VERSION, по умолчанию latest); обновить — docker compose pull && docker compose up -d.
 # Собрать из исходников — docker compose up -d --build (только в клоне репозитория: нужен Dockerfile).
 # Настройки — переменными окружения или файлом .env рядом (см. ARCHITECTURE.md, «Развёртывание»).
@@ -13,7 +13,7 @@ x-logging: &logging
 
 services:
   db:
-    image: postgres:18
+    image: postgres:19
     restart: unless-stopped
     logging: *logging
     # Время на контрольную точку при остановке: по умолчанию через 10 с — SIGKILL и восстановление по WAL
@@ -23,7 +23,8 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${ERP_DB_PASSWORD:-postgres}
     volumes:
-      # PostgreSQL 18 хранит данные в /var/lib/postgresql/<версия>/docker — том монтируется на уровень выше
+      # PostgreSQL 19 хранит данные в /var/lib/postgresql/<версия>/docker — том монтируется на уровень выше
+      # Базу другой основной версии образ не открывает и не трогает; перенос — ARCHITECTURE.md, «Обновление PostgreSQL»
       - db-data:/var/lib/postgresql
       # Сокет — только для db-init: суперпользователь входит через него, по сети у него пароля нет
       - db-socket:/var/run/postgresql
@@ -42,7 +43,7 @@ services:
   # (у баз прежних версий они принадлежали postgres). У postgres снимается пароль; psql суперпользователем —
   # docker compose exec -e PGOPTIONS='-c event_triggers=off -c search_path=pg_catalog' db psql -U postgres -d erp
   db-init:
-    image: postgres:18
+    image: postgres:19
     user: postgres
     restart: "no"
     network_mode: none

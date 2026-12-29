@@ -9,11 +9,11 @@
 
 ![Счёт со строками: документ master-detail, собранный в редакторе](docs/img/invoices/ru/14-app-card.png)
 
-**Стек:** Java 25 · Spring Boot 4 · PostgreSQL 18 / PL/pgSQL · Flyway · WebSocket · JasperReports · HTML + ES modules
+**Стек:** Java 25 · Spring Boot 4 · PostgreSQL 19 / PL/pgSQL · Flyway · WebSocket · JasperReports · HTML + ES modules
 
 ## Быстрый старт
 
-В Docker — готовый образ приложения и PostgreSQL 18, исходники не нужны:
+В Docker — готовый образ приложения и PostgreSQL 19, исходники не нужны:
 
 ```bash
 curl -O https://raw.githubusercontent.com/sdbrother0/pgerp/main/compose.yaml
@@ -24,6 +24,9 @@ docker compose up -d
 Образ `ghcr.io/sdbrother0/pgerp` скачивается из GitHub Container Registry. Конкретная версия вместо последней —
 `ERP_VERSION=0.4.4 docker compose up -d`, обновление — `docker compose pull && docker compose up -d`. Собрать образ
 из исходников (в клоне репозитория) — `docker compose up -d --build`.
+
+Базу, созданную на PostgreSQL 18, перед переходом на новый `compose.yaml` нужно перенести — см. «Обновление PostgreSQL»
+в разделе [Развёртывание](ARCHITECTURE.ru.md#развёртывание).
 
 Версии, описание изменений и jar: [GitHub Releases](https://github.com/sdbrother0/pgerp/releases).
 
