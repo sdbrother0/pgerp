@@ -9,11 +9,11 @@ MCP) and released as solution packages — without changing Java.
 
 ![An invoice with lines: a master-detail document built in the editor](docs/img/invoices/en/14-app-card.png)
 
-**Stack:** Java 25 · Spring Boot 4 · PostgreSQL 18 / PL/pgSQL · Flyway · WebSocket · JasperReports · HTML + ES modules
+**Stack:** Java 25 · Spring Boot 4 · PostgreSQL 19 / PL/pgSQL · Flyway · WebSocket · JasperReports · HTML + ES modules
 
 ## Quick start
 
-With Docker — the prebuilt application image and PostgreSQL 18, no sources needed:
+With Docker — the prebuilt application image and PostgreSQL 19, no sources needed:
 
 ```bash
 curl -O https://raw.githubusercontent.com/sdbrother0/pgerp/main/compose.yaml
@@ -24,6 +24,9 @@ docker compose up -d
 The `ghcr.io/sdbrother0/pgerp` image is pulled from GitHub Container Registry. To pin a version instead of the latest —
 `ERP_VERSION=0.4.4 docker compose up -d`; to update — `docker compose pull && docker compose up -d`. To build the image
 from sources (in a clone of the repository) — `docker compose up -d --build`.
+
+A database created with PostgreSQL 18 must be moved before switching to the new `compose.yaml` — see "Upgrading PostgreSQL"
+in [Deployment](ARCHITECTURE.md#deployment).
 
 Versions, release notes and the jar: [GitHub Releases](https://github.com/sdbrother0/pgerp/releases).
 

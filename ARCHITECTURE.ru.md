@@ -8,7 +8,7 @@ Java-сервер — тонкий шлюз, браузер — универса
 и обработчики конкретных задач) строятся поверх него и здесь не рассматриваются.
 
 **Стек:** HTML + ES modules · Java 25 · Spring Boot 4.2.1 · JdbcClient / HikariCP · WebSocket ·
-PostgreSQL 18 / PL/pgSQL · Flyway (`db/migration` — ядро) · пакеты решений (`db/solutions/<папка>`: CRM,
+PostgreSQL 19 / PL/pgSQL · Flyway (`db/migration` — ядро) · пакеты решений (`db/solutions/<папка>`: CRM,
 примеры и решения, созданные в редакторе; у каждого — своя схема базы) · MCP (Streamable HTTP) для ИИ-агентов
 
 ## Слои и компоненты
@@ -929,14 +929,14 @@ create database erp;
 
 ```bash
 docker run -d --name pgerp-db -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=erp postgres:18
+  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=erp postgres:19
 ```
 
 Пароль передаётся приложению в `ERP_DB_PASSWORD`. Затем запустите приложение: Flyway поставит ядро,
 войдите как **admin / admin**.
 
 **Docker.** `Dockerfile` собирает образ (Maven на JDK 25, запуск на JRE 25 от пользователя без прав root; тесты не
-запускаются — им нужна база), `compose.yaml` запускает приложение вместе с PostgreSQL 18 — базу `erp` создаёт контейнер:
+запускаются — им нужна база), `compose.yaml` запускает приложение вместе с PostgreSQL 19 — базу `erp` создаёт контейнер:
 
 ```bash
 docker compose up -d --build      # http://localhost:8099, admin / admin
@@ -956,6 +956,26 @@ docker compose down               # остановить; данные оста�
 Вне compose создайте такую роль сами, сделайте её владельцем базы и задайте `ERP_DB_USER`; с `postgres` по умолчанию
 администратор PgERP управляет всем сервером базы.
 Только образ: `docker build -t pgerp .`, затем `docker run -p 8080:8080 -e ERP_DB_URL=… -e ERP_DB_PASSWORD=… pgerp`.
+
+**Обновление PostgreSQL.** Образ хранит данные в каталоге своей основной версии, поэтому PostgreSQL 19 не открывает базу
+PostgreSQL 18: с таким томом `db` останавливается с ошибкой и ничего не меняет. Данные переносят через дамп; для первых
+двух команд нужен прежний `compose.yaml`:
+
+```bash
+docker compose stop app
+docker compose exec -T db pg_dump -U postgres -d erp -Fc > erp.dump
+docker compose down                                # без -v: прежние данные остаются в томе
+# теперь замените compose.yaml новым
+docker compose run --rm --no-deps --entrypoint mv db /var/lib/postgresql/18/docker /var/lib/postgresql/18/old
+docker compose up db-init                          # пустая база PostgreSQL 19 и роль pgerp
+docker compose exec -T db pg_restore -U postgres -d postgres \
+  --clean --if-exists --create --exit-on-error < erp.dump
+docker compose up -d
+```
+
+Последнюю команду выполняйте, только если `pg_restore` закончил без ошибок. В дампе только база `erp`: другие роли и базы
+сервера создайте сами до восстановления. Данные PostgreSQL 18 остаются в томе на случай возврата; когда они больше не
+нужны, удалите их: `docker compose exec db rm -r /var/lib/postgresql/18`.
 
 Сервер слушает все сетевые интерфейсы; клиент обращается к серверу относительными путями (`api/ui/event`,
 `api/ui/ws`), поэтому работает по любому адресу, в том числе не в корне сайта. Настройки — переменными
@@ -1010,7 +1030,8 @@ location /erp/ {
 
 `.github/scripts/db_smoke.py` проверяет собранный jar на настоящем PostgreSQL в CI и перед публикацией релиза: чистая
 установка, сессии и вход, граница ядра и решений и отказ на базе, созданной до 0.4.0, без её изменения; во временных
-базах. `.github/scripts/compose_smoke.sh` ставит систему по `compose.yaml` с образом, собранным из исходников.
+базах. `.github/scripts/compose_smoke.sh` ставит систему по `compose.yaml` с образом, собранным из исходников, и переносит
+базу с PostgreSQL 18.
 
 Тестам нужен PostgreSQL с базой `erp` (`ERP_DB_URL`, `ERP_DB_USER`, `ERP_DB_PASSWORD`); без него — сборка с
 `-DskipTests`.
@@ -1019,7 +1040,7 @@ location /erp/ {
 
 | Workflow | Когда запускается | Что делает |
 |---|---|---|
-| `ci.yml` | push в `main`, pull request, вручную | `./mvnw verify` на JDK 25 с сервисным контейнером PostgreSQL 18; jar сохраняется артефактом `pgerp-jar` запуска |
+| `ci.yml` | push в `main`, pull request, вручную | `./mvnw verify` на JDK 25 с сервисным контейнером PostgreSQL 19; jar сохраняется артефактом `pgerp-jar` запуска |
 | `release.yml` | push тега `v*` | проверяет, что тег совпадает с версией в `pom.xml`, собирает с тестами, публикует образ `ghcr.io/sdbrother0/pgerp` для `linux/amd64` и `linux/arm64` с тегами `<версия>`, `<major>.<minor>` и `latest`, затем создаёт GitHub Release с `pgerp-<версия>.jar` и списком изменений |
 
 ## Выпуск версии
